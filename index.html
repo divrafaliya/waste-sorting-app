@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waste Sorting Assistant</title>
+    <style>
+        /* === Custom Color Theme === */
+        body {
+            background-color: #000000; /* Pure Black: main background */
+            color: #ffffff; /* Pure White: primary text */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 50px;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        .header-title {
+            color: #ff7c2b; /* Vibrant Orange: brand highlight */
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+
+        .subtitle {
+            color: #ffffff;
+            margin-bottom: 30px;
+            font-size: 1.1rem;
+        }
+
+        .start-btn {
+            background-color: #ff7c2b; /* Vibrant Orange: dominant action color */
+            color: #ffffff; /* Pure White: button text */
+            border: none;
+            padding: 15px 35px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-bottom: 20px;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(255, 124, 43, 0.4);
+        }
+
+        #webcam-container {
+            background-color: #121212; /* Deep Charcoal: card container */
+            border: 1px solid #ffffff; /* Pure White: subtle border */
+            border-radius: 12px;
+            overflow: hidden;
+            margin-top: 20px;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-width: 330px;
+            min-height: 330px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); /* Depth */
+        }
+
+        #label-container {
+            background-color: #121212; /* Deep Charcoal: section background */
+            border: 1px solid #ffffff; /* Pure White: subtle border */
+            border-radius: 12px;
+            margin-top: 30px;
+            padding: 25px;
+            width: 85%;
+            max-width: 450px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); /* Depth */
+        }
+
+        .label-item {
+            font-size: 1.3rem;
+            margin: 12px 0;
+            font-weight: 500;
+            color: #ffffff; /* Pure White: default classification text */
+            transition: color 0.3s;
+        }
+
+        .highlight-prediction {
+            color: #ff7c2b !important; /* Vibrant Orange: highlight for active/high-confidence prediction */
+            font-weight: bold;
+            font-size: 1.4rem;
+        }
+    </style>
+</head>
+<body>
+    <div style="text-align: center;">
+        <h1 class="header-title">♻️ AI Waste Sorting Assistant</h1>
+        <p class="subtitle">Position your waste item in front of the camera to classify it.</p>
+        
+        <button class="start-btn" type="button" onclick="init()">Start Scanner</button>
+    </div>
+
+    <div id="webcam-container">
+        </div>
+    
+    <div id="label-container">
+        </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <script type="text/javascript">
+        // Your model URL is injected here
+        const URL = "https://teachablemachine.withgoogle.com/models/nqN1A0s49/";
+        let model, webcam, labelContainer, maxPredictions;
+
+        async function init() {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+            
+            // Load the model and metadata
+            model = await tmImage.load(modelURL, metadataURL);
+            maxPredictions = model.getTotalClasses();
+
+            // Set up the webcam
+            const flip = true; 
+            webcam = new tmImage.Webcam(300, 300, flip); 
+            await webcam.setup(); 
+            await webcam.play();
+            window.requestAnimationFrame(loop);
+
+            // Append elements to the DOM
+            const webcamContainer = document.getElementById("webcam-container");
+            webcamContainer.innerHTML = ""; 
+            webcamContainer.appendChild(webcam.canvas);
+            
+            labelContainer = document.getElementById("label-container");
+            labelContainer.innerHTML = ""; 
+            for (let i = 0; i < maxPredictions; i++) {
+                let div = document.createElement("div");
+                div.className = "label-item";
+                labelContainer.appendChild(div);
+            }
+        }
+
+        async function loop() {
+            webcam.update(); 
+            await predict();
+            window.requestAnimationFrame(loop);
+        }
+
+        async function predict() {
+            // Predict based on webcam frame
+            const prediction = await model.predict(webcam.canvas);
+            for (let i = 0; i < maxPredictions; i++) {
+                const classPrediction = prediction[i].className + ": " + Math.round(prediction[i].probability * 100) + "%";
+                labelContainer.childNodes[i].innerHTML = classPrediction;
+                
+                // If the model is confident (> 80%), highlight the text in Vibrant Orange
+                if (prediction[i].probability > 0.8) {
+                    labelContainer.childNodes[i].classList.add("highlight-prediction");
+                } else {
+                    labelContainer.childNodes[i].classList.remove("highlight-prediction");
+                }
+            }
+        }
+    </script>
+</body>
+</html>
